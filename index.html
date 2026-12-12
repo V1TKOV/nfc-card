@@ -75,6 +75,7 @@ h2{font-size:1.2rem;letter-spacing:-.035em;margin:26px 4px 12px;font-weight:630}
  h2:first-of-type{margin-top:0}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#foundStatus{overflow-wrap:anywhere;white-space:pre-line}
 </style>
 </head>
 <body>
@@ -118,14 +119,45 @@ h2{font-size:1.2rem;letter-spacing:-.035em;margin:26px 4px 12px;font-weight:630}
 <h2>Если вы нашли карту</h2>
 <div class="group">
 <button class="row" type="button" onclick="openOwnerMap()"><span class="tile"><svg aria-hidden="true"><use href="#home"/></svg></span><span class="t"><b>Вернуть владельцу</b><span>Strada Maria Drăgan 22/1, Chișinău</span></span><span class="end"><svg class="chev" aria-hidden="true"><use href="#arrow"/></svg></span></button>
-<button class="row" id="locationButton" type="button" disabled><span class="tile"><svg aria-hidden="true"><use href="#location"/></svg></span><span class="t"><b>Отправить место находки</b><span>Максим получит координаты</span></span><span class="end"><svg class="chev" aria-hidden="true"><use href="#arrow"/></svg><span class="spin" aria-hidden="true"></span></span></button>
+<button class="row" id="locationButton" type="button"><span class="tile"><svg aria-hidden="true"><use href="#location"/></svg></span><span class="t"><b>Отправить место находки</b><span>Подготовить письмо Максиму</span></span><span class="end"><svg class="chev" aria-hidden="true"><use href="#arrow"/></svg><span class="spin" aria-hidden="true"></span></span></button>
 </div>
-<p class="note">В предпросмотре отправка геолокации отключена.</p>
+<p class="note">Браузер запросит доступ к геолокации. Проверьте координаты и отправьте письмо в почтовом приложении.</p>
 <p class="note" id="foundStatus" role="status"></p>
+<div id="draft" hidden><a class="cta" id="compose">Открыть письмо Максиму</a></div>
 </main>
 
 <script>
 function setStatus(id,message){document.getElementById(id).textContent=message;}
+const locate=document.getElementById('locationButton');
+const draft=document.getElementById('draft');
+const compose=document.getElementById('compose');
+const email=document.querySelector('.contacts a[href^="mailto:"]').href;
+
+function prepareLetter(message){
+ locate.disabled=false;
+ locate.removeAttribute('aria-busy');
+ setStatus('foundStatus',message);
+ compose.href=email+'?subject='+encodeURIComponent('Нашлась ваша NFC-карта')+'&body='+encodeURIComponent(message);
+ draft.hidden=false;
+}
+locate.addEventListener('click',()=>{
+ draft.hidden=true;
+ compose.removeAttribute('href');
+ const manual=()=>{
+   prepareLetter('Нашлась ваша NFC-карта. Место находки: ');
+   setStatus('foundStatus','Не удалось определить координаты. Укажите место находки в письме.');
+ };
+ if(!navigator.geolocation){manual();return}
+ locate.disabled=true;
+ locate.setAttribute('aria-busy','true');
+ setStatus('foundStatus','Определяем место находки…');
+ navigator.geolocation.getCurrentPosition(({coords,timestamp})=>{
+   const point=coords.latitude.toFixed(5)+','+coords.longitude.toFixed(5);
+   const message='Место находки: https://www.google.com/maps?q='+point+
+     '\nТочность: '+Math.round(coords.accuracy)+' м. Время: '+new Date(timestamp).toLocaleString('ru-RU');
+   prepareLetter(message);
+ },manual,{timeout:10000});
+});
 function openOwnerMap(){
  const address='Strada Maria Drăgan 22/1, Chișinău';
  window.location.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(address);
